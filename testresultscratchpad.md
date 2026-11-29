@@ -121,3 +121,12 @@ Persistent quiz answer and performance record. **Only verbatim questions and ans
 | PRACTICE-A1 | `PRACTICE-Q75` | 75 | 3274 | C | Correct | |
 
 | PRACTICE-A1 | `PRACTICE-Q76` | 76 | 3289 | A | Correct | |
+
+## Personalized supplemental review — 2026-11-29
+- New supplemental study file: [CCAR-F Personalized Practice & Recall](./wiki/domains/ccar-f-personalized-practice.md).
+- Basis: uploaded *CCAR-F Practice Exam Question Set, Version 2* by Matthew Purcell, plus the learner's recorded retry history for `SRC-CCA-GUIDE`.
+- First retry of the 26 previously missed questions: **21/26 (80.8%)**. A display mismatch on PRACTICE-Q10 was checked against the source; submitted A matched the actual question's correct answer and was counted correct.
+- Five questions missed on that retry: `PRACTICE-Q12`, `PRACTICE-Q18`, `PRACTICE-Q28`, `PRACTICE-Q52`, `PRACTICE-Q53`.
+- Second review of those five: **5/5 correct**.
+- Persistent recall targets: distinguish timeout from valid empty result; batch versus synchronous interactive tool loops; include rationale/confidence in visible findings; use self-critique for case-specific omissions; bundle independent tool calls in one assistant turn.
+- The new ten-question supplemental set is AI-authored and is deliberately separate from the verbatim authoritative source question bank and its scored attempt totals.
