@@ -46,3 +46,97 @@ A skill's `allowed-tools` frontmatter is the configuration-level mechanism for r
 **Verification:** use `/memory` to check which memory/instruction files the current session loaded.
 
 **Exam trap:** putting team standards in your personal `~/.claude/CLAUDE.md` does not make them available to teammates. Put shared standards in the project repository.
+
+## Path-scoped rules: load testing instructions only for test files
+
+Use YAML `paths` frontmatter in a rule file to scope when its instructions apply. A testing rule can live at `.claude/rules/testing.md` and target the project's test-file paths.
+
+### Example project structure
+
+```text
+my-project/
+├── CLAUDE.md
+├── .claude/
+│   ├── settings.json
+│   └── rules/
+│       ├── testing.md
+│       ├── api-conventions.md
+│       ├── deployment.md
+│       └── code-style.md
+├── src/
+│   ├── api/
+│   └── services/
+└── tests/
+    ├── unit/
+    ├── integration/
+    └── e2e/
+```
+
+### Example: `.claude/rules/testing.md`
+
+```markdown
+---
+paths:
+  - "tests/**/*.ts"
+  - "tests/**/*.tsx"
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+  - "**/*.spec.ts"
+  - "**/*.spec.tsx"
+---
+
+# Testing Standards
+
+## General
+- Write tests for all new functionality.
+- Follow the existing test framework and project conventions.
+- Keep tests deterministic and independent.
+
+## Unit Tests
+- Test individual functions and components.
+- Cover normal, boundary, and error cases.
+- Mock external dependencies where appropriate.
+
+## Integration Tests
+- Verify interactions between modules.
+- Test database and API integration boundaries.
+
+## Test Quality
+- Use descriptive test names.
+- Avoid unnecessary duplication.
+- Do not weaken assertions just to make tests pass.
+```
+
+The glob patterns must match the repository's actual test directory and naming conventions. Adjust them for the project's layout and languages.
+
+### Keep the root `CLAUDE.md` concise
+
+Put general project-wide instructions in the root `CLAUDE.md`, and point to the focused rule files for specialized guidance. For example:
+
+```markdown
+# Project Instructions
+
+## Architecture
+- Follow the architecture and module structure established in the codebase.
+
+## Coding Standards
+- Follow conventions established in the codebase.
+
+## Testing
+- Testing-specific instructions are in `.claude/rules/testing.md`.
+```
+
+### When path-scoped rules load
+
+- Rules **without** `paths` frontmatter are loaded at session startup.
+- Rules **with** `paths` frontmatter are loaded when Claude accesses a file matching one of the specified patterns (for example, through Read, Write, or Edit).
+- Example: accessing `src/api/users.ts` does not match the testing patterns above.
+- Example: accessing `tests/unit/users.test.ts` matches and loads the testing rule.
+- Example: accessing `src/services/payment.test.ts` matches `**/*.test.ts`, even though it is outside the `tests/` directory.
+
+**Verification:** start Claude Code, have it access a matching test file, then run `/memory` to inspect which memory and instruction files the session loaded.
+
+**Exam memory aid:**
+- No `paths` frontmatter → load at startup.
+- Has `paths` frontmatter → load on demand when a matching file is accessed.
+- `/memory` → inspect which memory/instruction files the current session loaded.
