@@ -140,3 +140,12 @@ Put general project-wide instructions in the root `CLAUDE.md`, and point to the 
 - No `paths` frontmatter → load at startup.
 - Has `paths` frontmatter → load on demand when a matching file is accessed.
 - `/memory` → inspect which memory/instruction files the current session loaded.
+
+## Context degradation: `/compact`, `/memory`, `/rewind`, and `/rules`
+
+- **`/compact`** compacts accumulated conversation context into a summary so an extended session can continue with less context bloat.
+- **`/memory`** manages or diagnoses memory files; it does not clean up conversation bloat.
+- **`/rewind`** rolls back to a checkpoint, discarding discoveries made since that point along with unwanted output.
+- **`/rules`** does not address accumulated conversation context.
+
+**Exam distinction:** when the session is still needed but context is bloated with verbose discovery output, use **`/compact`**.
