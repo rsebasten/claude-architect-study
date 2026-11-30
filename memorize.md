@@ -43,6 +43,6 @@ A skill's `allowed-tools` frontmatter is the configuration-level mechanism for r
 - **`~/.claude/CLAUDE.md` = personal user-level instructions.** These apply only to that user and do not travel with the repository.
 - **`.claude/rules/` = modular, topic-specific project standards.** Split large standards into focused files (for example, `testing.md`, `api-conventions.md`, and `deployment.md`). Use YAML path-scoping where rules should apply only to matching files.
 
-**Verification:** use `/memory` to see which memory/instruction files the current session loaded.
+**Verification:** use `/memory` to check which memory/instruction files the current session loaded.
 
 **Exam trap:** putting team standards in your personal `~/.claude/CLAUDE.md` does not make them available to teammates. Put shared standards in the project repository.
