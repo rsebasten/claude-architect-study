@@ -150,81 +150,172 @@ Put general project-wide instructions in the root `CLAUDE.md`, and point to the 
 
 **Exam distinction:** when the session is still needed but context is bloated with verbose discovery output, use **`/compact`**.
 
-Research Agent :
+## Incremental codebase exploration: Grep first, then Read
+
+When investigating an unfamiliar or legacy module, do not read dozens of files upfront. Use an incremental search-and-trace workflow:
+
+1. **Grep first** to find relevant entry points, identifiers, imports, routes, and references.
+2. **Read selectively** to inspect the most relevant files found by those searches.
+3. **Trace the flow** from the entry point into the functions and modules it calls.
+4. Use additional targeted Grep searches when you encounter an unfamiliar function or dependency.
+5. Read further files only when needed to complete the trace.
+
+**Tool distinction:**
+- **Grep** searches file contents for patterns such as identifiers, error strings, and imports.
+- **Read** inspects the contents of selected files.
+- (Related distinction: **Glob** matches file paths and names; it does not search file contents.)
+
+**Exam memory aid:** Grep finds *where to look*; Read investigates *what the code does*. Search first, then read narrowly. Spend context on relevant files rather than loading the repository broadly.
+
+### Python example using the Claude Agent SDK
+
+This illustrative example directs an agent to use only Grep and Read and to explore a billing module incrementally.
+
+```python
+import asyncio
+from claude_agent_sdk import ClaudeAgentOptions, query
+
+
+async def understand_billing_module():
+    options = ClaudeAgentOptions(
+        allowed_tools=["Grep", "Read"],
+        max_turns=12,
+    )
+
+    prompt = """
+    Explain how the billing module works.
+
+    Follow an incremental code-exploration strategy:
+
+    1. Start with Grep to locate relevant entry points, identifiers,
+       imports, routes, and references to billing operations.
+    2. Read only the most relevant files identified by those searches.
+    3. Trace the execution flow from the entry point into the
+       functions and modules it calls.
+    4. Use additional targeted Grep searches when you encounter
+       an unfamiliar function or dependency.
+    5. Read further files only when needed to complete the trace.
+
+    Do not read the entire repository or dozens of files upfront.
+
+    In your final answer, explain:
+    - The main entry point
+    - The sequence of functions involved
+    - Important dependencies
+    - Where billing decisions are made
+
+    Cite file paths and relevant line numbers where possible.
+    If you cannot verify something from the code, say so.
+    """
+
+    async for message in query(
+        prompt=prompt,
+        options=options,
+    ):
+        for block in getattr(message, "content", []):
+            if getattr(block, "type", None) == "text":
+                print(block.text)
+
+
+if __name__ == "__main__":
+    asyncio.run(understand_billing_module())
+```
+
+**Code notes:**
+- `allowed_tools=["Grep", "Read"]` limits the agent to the two tools needed for this exploration.
+- `max_turns=12` is a safety limit, not the exploration strategy itself.
+- `query()` starts the agentic run; the SDK manages the model/tool execution cycle.
+- The prompt directs the agent to search, inspect, trace, and repeat rather than reading everything upfront.
+
+*Illustrative SDK implementation; verify imports and SDK API against the installed version before running.*
+
+## Research Agent
+
 Define the subagents - Web Search and doc search and synthesis
 Contains agent definition, prompt, Return instructions,tools like Read, WebSearch,WebFetch part of Claude SDK
 and maxTurns
+
 Make sure the coordinator does not do the web Search (it's a subagent task). It is in the pre tool use hook to check the agent being called has agent id and only subagents has agent id and it is the same agent id
+
 Only tool available for coordinator is Task
+
 I print the results log in the posttoolhook
+
 The agent loops until [SUBAGENT STOP REASON: None] and maxturns not reached and still work needs to be done
+
 It is stopped when Stop reason: end_turn and everything goes to synthesis subagent for summarization and the results is shown by the coordinator
 
-Can be stopped if we had max_budget_usd limitation using 
+Can be stopped if we had max_budget_usd limitation using
+
 and also for message errors
 and also for ESCALATE_STOP_REASONS (Max tokens,Refusal)
 
+```python
 coordinator_options = ClaudeAgentOptions(
     model=MODEL,
-
     max_turns=20,
-
     max_budget_usd=1.00,  # Maximum estimated spend: $1
-
     # Keep your other settings...
 )
 
 if message.subtype == "error_max_budget_usd":
-        print("Budget limit reached!")
+    print("Budget limit reached!")
+elif message.subtype == "error_max_turns":
+    print("Maximum turns reached!")
 
-    elif message.subtype == "error_max_turns":
-        print("Maximum turns reached!")
-		
-   
 if message.stop_reason in ESCALATE_STOP_REASONS:
-
-                    raise RuntimeError(
-                        f"Execution incomplete: "
-                        f"{message.stop_reason}"
-                    )
+    raise RuntimeError(
+        f"Execution incomplete: {message.stop_reason}"
+    )
 elif isinstance(message, ResultMessage):
-
     print("Subtype:", message.subtype)
     print("Is error:", message.is_error)
     print("Errors:", message.errors)
-	
+```
+
+Example terminal result:
+```text
 Subtype: error_max_turns
 Is error: True
 Errors: ['Maximum turns exceeded']
+```
 
-Exception	What it means
-asyncio.TimeoutError	Your Python-level timeout expired
-CLIConnectionError	Cannot connect to Claude Code CLI
-TransportError	Network connection dropped or stalled
-ResultError	SDK reported a terminal execution error
-ProcessError	Claude CLI process failed
+### Exception meanings
+
+| Exception | Meaning |
+|---|---|
+| `asyncio.TimeoutError` | Your Python-level timeout expired |
+| `CLIConnectionError` | Cannot connect to Claude Code CLI |
+| `TransportError` | Network connection dropped or stalled |
+| `ResultError` | SDK reported a terminal execution error |
+| `ProcessError` | Claude CLI process failed |
 
 System prompt is in the coordinator
 
-Forking:
-    # Now fork the original session.
-    async for message in query(
-        prompt=(
-            "Explore the security risks of AI agents "
-            "in enterprise software development."
-        ),
-        options=ClaudeAgentOptions(
-            model="claude-sonnet-4-6",
-            resume=original_session_id,
-            fork_session=True,
-        ),
+## Forking
 
-Refund Hook:
+```python
+# Now fork the original session.
+async for message in query(
+    prompt=(
+        "Explore the security risks of AI agents "
+        "in enterprise software development."
+    ),
+    options=ClaudeAgentOptions(
+        model="claude-sonnet-4-6",
+        resume=original_session_id,
+        fork_session=True,
+    ),
+):
+    ...
+```
+
+## Refund Hook
+
+```python
 options = ClaudeAgentOptions(
     model=MODEL,
-
     agents=AGENTS,
-
     hooks={
         "PreToolUse": [
             HookMatcher(
@@ -265,6 +356,6 @@ async def enforce_refund_limit(
         }
 
     return {}
+```
 
-
-The issue_refund tool is your custom business logic. Before the refund subagent can execute that tool, the PreToolUse hook gets an opportunity to inspect and approve or deny the call.
+The `issue_refund` tool is your custom business logic. Before the refund subagent can execute that tool, the PreToolUse hook gets an opportunity to inspect and approve or deny the call.
