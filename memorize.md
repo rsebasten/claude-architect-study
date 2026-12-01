@@ -149,3 +149,122 @@ Put general project-wide instructions in the root `CLAUDE.md`, and point to the 
 - **`/rules`** does not address accumulated conversation context.
 
 **Exam distinction:** when the session is still needed but context is bloated with verbose discovery output, use **`/compact`**.
+
+Research Agent :
+Define the subagents - Web Search and doc search and synthesis
+Contains agent definition, prompt, Return instructions,tools like Read, WebSearch,WebFetch part of Claude SDK
+and maxTurns
+Make sure the coordinator does not do the web Search (it's a subagent task). It is in the pre tool use hook to check the agent being called has agent id and only subagents has agent id and it is the same agent id
+Only tool available for coordinator is Task
+I print the results log in the posttoolhook
+The agent loops until [SUBAGENT STOP REASON: None] and maxturns not reached and still work needs to be done
+It is stopped when Stop reason: end_turn and everything goes to synthesis subagent for summarization and the results is shown by the coordinator
+
+Can be stopped if we had max_budget_usd limitation using 
+and also for message errors
+and also for ESCALATE_STOP_REASONS (Max tokens,Refusal)
+
+coordinator_options = ClaudeAgentOptions(
+    model=MODEL,
+
+    max_turns=20,
+
+    max_budget_usd=1.00,  # Maximum estimated spend: $1
+
+    # Keep your other settings...
+)
+
+if message.subtype == "error_max_budget_usd":
+        print("Budget limit reached!")
+
+    elif message.subtype == "error_max_turns":
+        print("Maximum turns reached!")
+		
+   
+if message.stop_reason in ESCALATE_STOP_REASONS:
+
+                    raise RuntimeError(
+                        f"Execution incomplete: "
+                        f"{message.stop_reason}"
+                    )
+elif isinstance(message, ResultMessage):
+
+    print("Subtype:", message.subtype)
+    print("Is error:", message.is_error)
+    print("Errors:", message.errors)
+	
+Subtype: error_max_turns
+Is error: True
+Errors: ['Maximum turns exceeded']
+
+Exception	What it means
+asyncio.TimeoutError	Your Python-level timeout expired
+CLIConnectionError	Cannot connect to Claude Code CLI
+TransportError	Network connection dropped or stalled
+ResultError	SDK reported a terminal execution error
+ProcessError	Claude CLI process failed
+
+System prompt is in the coordinator
+
+Forking:
+    # Now fork the original session.
+    async for message in query(
+        prompt=(
+            "Explore the security risks of AI agents "
+            "in enterprise software development."
+        ),
+        options=ClaudeAgentOptions(
+            model="claude-sonnet-4-6",
+            resume=original_session_id,
+            fork_session=True,
+        ),
+
+Refund Hook:
+options = ClaudeAgentOptions(
+    model=MODEL,
+
+    agents=AGENTS,
+
+    hooks={
+        "PreToolUse": [
+            HookMatcher(
+                matcher="issue_refund",
+                hooks=[enforce_refund_limit]
+            )
+        ]
+    }
+)
+
+async def enforce_refund_limit(
+    input_data,
+    tool_use_id,
+    context
+):
+    amount = float(
+        input_data["tool_input"].get("amount", 0)
+    )
+
+    if amount <= 0:
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": input_data["hook_event_name"],
+                "permissionDecision": "deny",
+                "permissionDecisionReason": "Refund amount must be positive."
+            }
+        }
+
+    if amount > REFUND_LIMIT:
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": input_data["hook_event_name"],
+                "permissionDecision": "deny",
+                "permissionDecisionReason": (
+                    "Refunds above $100 require manager approval."
+                )
+            }
+        }
+
+    return {}
+
+
+The issue_refund tool is your custom business logic. Before the refund subagent can execute that tool, the PreToolUse hook gets an opportunity to inspect and approve or deny the call.
